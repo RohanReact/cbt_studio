@@ -38,6 +38,7 @@ import {
   userByEmail,
   userById,
   userForSession,
+  withAdminRole,
   type BillingSnapshot,
 } from './db.ts';
 import { loadEnv, razorpayConfigured } from './env.ts';
@@ -106,7 +107,7 @@ function currentUser(req: IncomingMessage): AuthedUser | null {
   const id = sessionIdFrom(req);
   if (!id) return null;
   const user = userForSession(id);
-  return user ? publicUser(user) : null;
+  return user ? publicUser(withAdminRole(user)) : null;
 }
 
 function cookieSecure(req: IncomingMessage) {
@@ -260,8 +261,9 @@ const routes: { method: string; pattern: RegExp; auth?: boolean; handler: (ctx: 
       if (userByEmail(email)) throw new HttpError(409, 'An account with this email already exists.');
       const id = crypto.randomUUID();
       createUser({ id, name, email, passwordHash: await hashPassword(String(body.password)), exams });
-      const user = userById(id);
-      if (!user) throw new HttpError(500, 'Could not create the account.');
+      const created = userById(id);
+      if (!created) throw new HttpError(500, 'Could not create the account.');
+      const user = withAdminRole(created);
       const token = createSession(user.id);
       setSessionCookie(ctx, token);
       send(ctx.res, 201, sessionPayload(publicUser(user), token));
@@ -277,10 +279,11 @@ const routes: { method: string; pattern: RegExp; auth?: boolean; handler: (ctx: 
       const email = typeof body.email === 'string' ? body.email : '';
       const password = typeof body.password === 'string' ? body.password : '';
       if (validateLogin({ email, password })) throw new HttpError(401, 'Email or password is incorrect.');
-      const user = userByEmail(email.trim().toLowerCase());
-      if (!user || !(await verifyPassword(password, user.password_hash))) {
+      const found = userByEmail(email.trim().toLowerCase());
+      if (!found || !(await verifyPassword(password, found.password_hash))) {
         throw new HttpError(401, 'Email or password is incorrect.');
       }
+      const user = withAdminRole(found);
       const token = createSession(user.id);
       setSessionCookie(ctx, token);
       send(ctx.res, 200, sessionPayload(publicUser(user), token));

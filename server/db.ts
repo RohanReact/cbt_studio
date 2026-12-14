@@ -161,14 +161,24 @@ export function publicUser(user: UserRow) {
   return { id: user.id, name: user.name, email: user.email, exams: examsOf(user.exams), role: user.role === 'admin' ? 'admin' as const : 'user' as const };
 }
 
-export function promoteAdmins() {
-  const emails = (process.env.ADMIN_EMAIL || '')
+function adminEmails() {
+  return (process.env.ADMIN_EMAIL || '')
     .split(',')
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean);
-  for (const email of emails) {
+}
+
+export function promoteAdmins() {
+  for (const email of adminEmails()) {
     db.prepare(`UPDATE users SET role = 'admin' WHERE lower(email) = ?`).run(email);
   }
+}
+
+/** Grant the manager role when this email is listed in ADMIN_EMAIL. Safe to call on every sign-in. */
+export function withAdminRole(user: UserRow): UserRow {
+  if (user.role === 'admin' || !adminEmails().includes(user.email.trim().toLowerCase())) return user;
+  db.prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(user.id);
+  return { ...user, role: 'admin' };
 }
 
 export function createUser(input: { id: string; name: string; email: string; passwordHash: string; exams: string[] }) {
