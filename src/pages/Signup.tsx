@@ -4,10 +4,12 @@ import { Loader2 } from 'lucide-react';
 import { AuthFrame, Field, safeNext } from '../components/AuthFrame';
 import { ExamPicker } from '../components/ExamPicker';
 import { ApiError } from '../lib/api';
+import { usePrefs } from '../lib/prefs';
 import { useAuth } from '../lib/session';
 
 export default function Signup() {
   const { user, loading, signup } = useAuth();
+  const { t } = usePrefs();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -46,31 +48,31 @@ export default function Signup() {
 
   return (
     <AuthFrame
-      title="Create your account"
-      subtitle="Tell us the exams you are preparing. Your library follows that list."
+      title={t('createTitle')}
+      subtitle={t('createSub')}
       footer={
         <>
-          Already have an account?{' '}
+          {t('haveAccount')}{' '}
           <Link to={`/login?next=${encodeURIComponent(next)}`} className="font-medium text-indigo-700">
-            Sign in
+            {t('signIn')}
           </Link>
         </>
       }
     >
       <form onSubmit={submit}>
-        <Field label="Name" type="text" value={name} onChange={setName} autoComplete="name" />
-        <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
-        <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
-        <p className="mb-3 text-xs text-slate-500">At least 8 characters. Upload only papers you have the right to use.</p>
-        <p className="mb-2 text-sm font-medium text-slate-800">Which exams are you preparing for?</p>
-        <p className="mb-2 text-xs text-slate-500">Select every exam that applies. CBT papers get that exam’s timer. Pen-and-paper and any other PDF can still be sat as a timed test.</p>
+        <Field label={t('name')} type="text" value={name} onChange={setName} autoComplete="name" />
+        <Field label={t('email')} type="email" value={email} onChange={setEmail} autoComplete="email" />
+        <Field label={t('password')} type="password" value={password} onChange={setPassword} autoComplete="new-password" />
+        <p className="mb-3 text-xs text-slate-500">{t('passwordHint')}</p>
+        <p className="mb-2 text-sm font-medium text-slate-800">{t('examsQuestion')}</p>
+        <p className="mb-2 text-xs text-slate-500">{t('examsHint')}</p>
         <div className="mb-4 max-h-64 overflow-auto rounded-lg border border-slate-200 p-3">
           <ExamPicker value={exams} onChange={setExams} />
         </div>
         {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <button className="btn-primary w-full py-2.5" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" size={16} /> : null}
-          Create account
+          {t('createAccount')}
         </button>
       </form>
     </AuthFrame>

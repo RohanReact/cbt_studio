@@ -10,9 +10,11 @@ import { openPdf } from '../lib/pdf/pdfjs';
 import { applyPreset, PRESET_LIST, PRESETS, timerGroups } from '../lib/presets';
 import type { DisplayMode, Paper, PresetId, Question, QType, Section } from '../lib/types';
 import { optionLabel } from '../components/AnswerInput';
+import { usePrefs } from '../lib/prefs';
 import { ContextBody, QuestionBody } from '../components/QuestionView';
 
 export default function Editor() {
+  const { t } = usePrefs();
   const { id } = useParams();
   const [paper, setPaper] = useState<Paper | null | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
@@ -45,8 +47,8 @@ export default function Editor() {
     [paper, filter],
   );
 
-  if (paper === undefined) return <p className="text-slate-500">Loading…</p>;
-  if (paper === null) return <p>Paper not found. <Link to="/" className="text-indigo-600">Back to library</Link></p>;
+  if (paper === undefined) return <p className="text-slate-500">{t('loadingShort')}</p>;
+  if (paper === null) return <p>{t('paperMissing')} <Link to="/" className="text-indigo-600">{t('goLibrary')}</Link></p>;
 
   const keyed = paper.questions.filter((q) => q.answer).length;
   const maxMarks = paper.questions.reduce((s, q) => s + q.marks, 0);
@@ -59,24 +61,24 @@ export default function Editor() {
           value={paper.name}
           onChange={(e) => change((p) => ({ ...p, name: e.target.value }))}
         />
-        <span className="text-xs text-slate-400">{dirty ? 'Saving…' : 'All changes saved'}</span>
+        <span className="text-xs text-slate-400">{dirty ? t('saving') : t('allSaved')}</span>
         <Link to={`/paper/${paper.id}/start`} className={`btn-primary ${paper.questions.length ? '' : 'pointer-events-none opacity-50'}`}>
-          <Play size={16} /> Start test
+          <Play size={16} /> {t('startTest')}
         </Link>
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
-        <span>{paper.questions.length} questions</span>
+        <span>{paper.questions.length} {t('questions')}</span>
         {paper.setCode && <span>Set {paper.setCode}</span>}
-        <span>Max marks {Math.round(maxMarks * 100) / 100}</span>
+        <span>{t('maxMarks')} {Math.round(maxMarks * 100) / 100}</span>
         <span className={keyed === paper.questions.length && keyed ? 'text-emerald-600' : 'text-amber-600'}>
-          {keyed}/{paper.questions.length} answers set
+          {keyed}/{paper.questions.length} {t('answersSet')}
         </span>
       </div>
 
       {paper.parseNotes.length > 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <div className="font-medium">Import notes</div>
+          <div className="font-medium">{t('importNotes')}</div>
           <ul className="mt-1 list-disc pl-5">
             {paper.parseNotes.map((n, i) => (
               <li key={i}>{n}</li>
@@ -93,9 +95,9 @@ export default function Editor() {
 
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
-          <h2 className="font-semibold text-slate-900">Questions</h2>
+          <h2 className="font-semibold text-slate-900">{t('questions')}</h2>
           <select className="input" value={filter.section} onChange={(e) => setFilter((f) => ({ ...f, section: e.target.value }))}>
-            <option value="">All sections</option>
+            <option value="">{t('allSections')}</option>
             {paper.sections.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -104,7 +106,7 @@ export default function Editor() {
           </select>
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" checked={filter.missing} onChange={(e) => setFilter((f) => ({ ...f, missing: e.target.checked }))} />
-            Only missing answers
+            {t('onlyMissing')}
           </label>
           <div className="ml-auto flex gap-2">
             <BulkAdd paper={paper} change={change} />
@@ -112,20 +114,19 @@ export default function Editor() {
         </div>
         {paper.questions.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">
-            No questions yet. Use <b>Add questions</b> to create answer slots — with the <b>Full PDF</b> display mode, the paper is shown beside the answer
-            panel during the test.
+            {t('noQuestionsYet')}
           </p>
         ) : (
           <div className="divide-y divide-slate-100">
             <div className="hidden grid-cols-[3rem_4rem_1fr_6rem_5rem_minmax(12rem,1.5fr)_4.5rem_4.5rem_4.5rem] gap-2 px-4 py-2 text-xs font-medium tracking-wide text-slate-500 uppercase md:grid">
               <span>#</span>
-              <span>Q.No</span>
-              <span>Section</span>
-              <span>Type</span>
-              <span>Options</span>
-              <span>Correct answer</span>
-              <span>Marks</span>
-              <span>Negative</span>
+              <span>{t('colQno')}</span>
+              <span>{t('colSection')}</span>
+              <span>{t('colType')}</span>
+              <span>{t('colOptions')}</span>
+              <span>{t('colAnswer')}</span>
+              <span>{t('colMarks')}</span>
+              <span>{t('colNegative')}</span>
               <span />
             </div>
             {visible.map(({ q, i }) => (
@@ -141,17 +142,18 @@ export default function Editor() {
 type Change = (fn: (p: Paper) => Paper) => void;
 
 function ExamSettings({ paper, change }: { paper: Paper; change: Change }) {
+  const { t } = usePrefs();
   const groups = timerGroups({ ...paper, timing: 'sectional' });
   const modes: { id: DisplayMode; label: string; hint: string }[] = [
-    { id: 'snippet', label: 'Original', hint: 'Each question cropped from the PDF (keeps diagrams & equations)' },
-    { id: 'text', label: 'Text', hint: 'Extracted text, like the real exam font' },
-    { id: 'pdf', label: 'Full PDF', hint: 'Whole PDF beside the answer panel (works for any paper)' },
+    { id: 'snippet', label: t('modeOriginal'), hint: t('hintOriginal') },
+    { id: 'text', label: t('modeText'), hint: t('hintText') },
+    { id: 'pdf', label: t('modePdf'), hint: t('hintPdf') },
   ];
   return (
     <div className="card space-y-4 p-4">
-      <h2 className="font-semibold text-slate-900">Exam pattern</h2>
+      <h2 className="font-semibold text-slate-900">{t('examPattern')}</h2>
       <div>
-        <label className="label">Exam</label>
+        <label className="label">{t('examLabel')}</label>
         <select
           className="input w-full"
           value={paper.preset}
@@ -163,27 +165,23 @@ function ExamSettings({ paper, change }: { paper: Paper; change: Change }) {
             </option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-slate-500">{PRESETS[paper.preset].blurb} Changing this resets marks and timer.</p>
-        {paper.preset === 'CUSTOM' && (
-          <p className="mt-1 text-xs text-slate-500">
-            Use Custom for a board paper, a university paper, or anything that is not a standard CBT. Set the minutes and marks below. Full PDF view keeps the original pages beside the answers.
-          </p>
-        )}
+        <p className="mt-1 text-xs text-slate-500">{PRESETS[paper.preset].blurb} {t('presetReset')}</p>
+        {paper.preset === 'CUSTOM' && <p className="mt-1 text-xs text-slate-500">{t('customHint')}</p>}
       </div>
       <div>
-        <label className="label">Timer</label>
+        <label className="label">{t('timerLabel')}</label>
         <div className="flex gap-4 text-sm">
-          {(['total', 'sectional'] as const).map((t) => (
-            <label key={t} className="flex items-center gap-1.5">
-              <input type="radio" checked={paper.timing === t} onChange={() => change((p) => ({ ...p, timing: t }))} />
-              {t === 'total' ? 'One timer for the paper' : 'Sectional timers'}
+          {(['total', 'sectional'] as const).map((mode) => (
+            <label key={mode} className="flex items-center gap-1.5">
+              <input type="radio" checked={paper.timing === mode} onChange={() => change((p) => ({ ...p, timing: mode }))} />
+              {mode === 'total' ? t('oneTimer') : t('sectionalTimers')}
             </label>
           ))}
         </div>
         {paper.timing === 'total' ? (
           <div className="mt-2 flex items-center gap-2 text-sm">
             <input type="number" min={1} className="input w-24" value={paper.durationMin} onChange={(e) => change((p) => ({ ...p, durationMin: Math.max(1, Number(e.target.value) || 1) }))} />
-            minutes
+            {t('minutes')}
           </div>
         ) : (
           <div className="mt-2 space-y-1.5 text-sm">
@@ -197,25 +195,25 @@ function ExamSettings({ paper, change }: { paper: Paper; change: Change }) {
                   value={g.minutes}
                   onChange={(e) => change((p) => ({ ...p, groupMinutes: { ...p.groupMinutes, [g.group]: Math.max(1, Number(e.target.value) || 1) } }))}
                 />
-                min
+                {t('minutes')}
               </div>
             ))}
             <label className="flex items-center gap-2 pt-1 text-slate-600">
               <input type="checkbox" checked={paper.allowEarlySectionSubmit} onChange={(e) => change((p) => ({ ...p, allowEarlySectionSubmit: e.target.checked }))} />
-              Allow moving to the next section early
+              {t('allowEarly')}
             </label>
           </div>
         )}
       </div>
       <div>
-        <label className="label">Show questions as</label>
+        <label className="label">{t('showAs')}</label>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
           {modes.map((m) => {
             const locked = m.id === 'text' && paper.allowText === false;
             return (
               <button
                 key={m.id}
-                title={locked ? 'This paper is shown from the original page. The extracted text is not reliable.' : m.hint}
+                title={locked ? t('textLocked') : m.hint}
                 disabled={locked}
                 onClick={() => change((p) => ({ ...p, displayMode: m.id }))}
                 className={`rounded-md px-2 py-1.5 text-sm font-medium ${paper.displayMode === m.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'} ${locked ? 'cursor-not-allowed opacity-40' : ''}`}
@@ -226,9 +224,7 @@ function ExamSettings({ paper, change }: { paper: Paper; change: Change }) {
           })}
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          {paper.allowText === false
-            ? 'Text view is off for this paper. Each question is cut from the original page.'
-            : modes.find((m) => m.id === paper.displayMode)?.hint}
+          {paper.allowText === false ? t('textOff') : modes.find((m) => m.id === paper.displayMode)?.hint}
         </p>
       </div>
     </div>
@@ -236,13 +232,14 @@ function ExamSettings({ paper, change }: { paper: Paper; change: Change }) {
 }
 
 function SectionsCard({ paper, change }: { paper: Paper; change: Change }) {
+  const { t } = usePrefs();
   const update = (sid: string, patch: Partial<Section>) => change((p) => ({ ...p, sections: p.sections.map((s) => (s.id === sid ? { ...s, ...patch } : s)) }));
   return (
     <div className="card p-4">
-      <h2 className="mb-3 font-semibold text-slate-900">Sections</h2>
+      <h2 className="mb-3 font-semibold text-slate-900">{t('sections')}</h2>
       <p className="mb-3 text-xs text-slate-500">
-        Sections that share a pick-one group are alternatives. The candidate chooses one before the test, and can skip any section so its marks are not counted.
-        {(paper.languages?.length ?? 0) > 1 && ' This paper has a second language. The test screen can switch between them.'}
+        {t('sectionsHelp')}
+        {(paper.languages?.length ?? 0) > 1 && ` ${t('secondLangNote')}`}
       </p>
       <div className="space-y-2">
         {paper.sections.map((s) => {
@@ -256,9 +253,9 @@ function SectionsCard({ paper, change }: { paper: Paper; change: Change }) {
                 value={s.choiceGroup ?? ''}
                 onChange={(e) => update(s.id, { choiceGroup: e.target.value || undefined })}
               >
-                <option value="">Required</option>
-                <option value="subject">Pick one A</option>
-                <option value="extra">Pick one B</option>
+                <option value="">{t('requiredSection')}</option>
+                <option value="subject">{t('pickA')}</option>
+                <option value="extra">{t('pickB')}</option>
               </select>
               <span className="w-10 text-right text-xs text-slate-500">{count} Q</span>
               {paper.timing === 'sectional' && (
@@ -288,13 +285,14 @@ function SectionsCard({ paper, change }: { paper: Paper; change: Change }) {
           change((p) => ({ ...p, sections: [...p.sections, { id: uid(), name: `Section ${p.sections.length + 1}`, timerGroup: p.sections.length + 1 }] }))
         }
       >
-        <Plus size={15} /> Add section
+        <Plus size={15} /> {t('addSection')}
       </button>
     </div>
   );
 }
 
 function AnswerKeyCard({ paper, change }: { paper: Paper; change: Change }) {
+  const { t } = usePrefs();
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -328,22 +326,22 @@ function AnswerKeyCard({ paper, change }: { paper: Paper; change: Change }) {
   return (
     <div className="card flex flex-col p-4">
       <h2 className="mb-1 flex items-center gap-2 font-semibold text-slate-900">
-        <KeyRound size={16} /> Answer key
+        <KeyRound size={16} /> {t('answerKey')}
       </h2>
-      <p className="mb-2 text-xs text-slate-500">Paste any format: “1-B 2-C”, “Q1 (a)”, tables, GATE key rows, ranges like “2.5 to 2.7”, or just “BCDA…”.</p>
+      <p className="mb-2 text-xs text-slate-500">{t('answerKeyHelp')}</p>
       <textarea className="input min-h-28 flex-1 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder={'1. B   2. D   3. A,C\n4. 12.5   5. 3 to 3.2'} />
       <div className="mt-2 flex flex-wrap gap-2">
         <button className="btn-primary" disabled={!text.trim()} onClick={apply}>
-          <Wand2 size={15} /> Apply
+          <Wand2 size={15} /> {t('apply')}
         </button>
         <button className="btn-secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <FileUp size={15} />} From PDF
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <FileUp size={15} />} {t('fromPdf')}
         </button>
         <button
           className="btn-ghost ml-auto text-slate-500"
-          onClick={() => confirm('Remove all answers from this paper?') && change((p) => ({ ...p, questions: p.questions.map((q) => ({ ...q, answer: null })) }))}
+          onClick={() => confirm(t('clearConfirm')) && change((p) => ({ ...p, questions: p.questions.map((q) => ({ ...q, answer: null })) }))}
         >
-          Clear all
+          {t('clearAll')}
         </button>
         <input ref={fileRef} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => e.target.files?.[0] && loadPdf(e.target.files[0])} />
       </div>
@@ -353,6 +351,7 @@ function AnswerKeyCard({ paper, change }: { paper: Paper; change: Change }) {
 }
 
 function BulkAdd({ paper, change }: { paper: Paper; change: Change }) {
+  const { t, lang } = usePrefs();
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(paper.questions.length ? 1 : 50);
   const [type, setType] = useState<QType>('MCQ');
@@ -360,7 +359,7 @@ function BulkAdd({ paper, change }: { paper: Paper; change: Change }) {
   if (!open)
     return (
       <button className="btn-secondary" onClick={() => setOpen(true)}>
-        <Plus size={15} /> Add questions
+        <Plus size={15} /> {t('addQuestions')}
       </button>
     );
   const add = () => {
@@ -379,14 +378,14 @@ function BulkAdd({ paper, change }: { paper: Paper; change: Change }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      Add
+      {t('addWord')}
       <input type="number" min={1} max={300} className="input w-20" value={count} onChange={(e) => setCount(Math.max(1, Math.min(300, Number(e.target.value) || 1)))} />
       <select className="input" value={type} onChange={(e) => setType(e.target.value as QType)}>
         <option value="MCQ">MCQ</option>
         <option value="MSQ">MSQ</option>
-        <option value="NAT">Numerical</option>
+        <option value="NAT">{lang === 'hi' ? 'संख्या' : 'Numerical'}</option>
       </select>
-      to
+      {t('toWord')}
       <select className="input" value={section} onChange={(e) => setSection(e.target.value)}>
         {paper.sections.map((s) => (
           <option key={s.id} value={s.id}>
@@ -395,10 +394,10 @@ function BulkAdd({ paper, change }: { paper: Paper; change: Change }) {
         ))}
       </select>
       <button className="btn-primary" onClick={add}>
-        Add
+        {t('addWord')}
       </button>
       <button className="btn-ghost" onClick={() => setOpen(false)}>
-        Cancel
+        {t('cancel')}
       </button>
     </div>
   );

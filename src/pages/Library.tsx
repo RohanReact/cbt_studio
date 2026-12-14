@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, FileUp, KeyRound, Pencil, Play, RotateCcw, Trash2,
 import { UsageBanner } from '../components/UsageBanner';
 import { db } from '../lib/db';
 import { PRESETS } from '../lib/presets';
+import { usePrefs } from '../lib/prefs';
 import { useAuth } from '../lib/session';
 import { useAsync } from '../lib/useAsync';
 import type { Attempt, Paper } from '../lib/types';
@@ -12,13 +13,14 @@ import { useState } from 'react';
 export default function Library() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = usePrefs();
   const [examId, setExamId] = useState('all');
   const { data, loading, reload } = useAsync(async () => {
     const [papers, attempts] = await Promise.all([db.papers(), db.allAttempts()]);
     return { papers, attempts };
   }, []);
 
-  if (loading && !data) return <p className="text-slate-500">Loading…</p>;
+  if (loading && !data) return <p className="text-slate-500">{t('loadingShort')}</p>;
   const papers = data?.papers ?? [];
   const interests = user?.exams ?? [];
   const visible = papers.filter((paper) => {
@@ -28,7 +30,7 @@ export default function Library() {
   });
 
   const remove = async (p: Paper) => {
-    if (!confirm(`Delete "${p.name}" and all its attempts?`)) return;
+    if (!confirm(`${t('deleteConfirm')} ${p.name}`)) return;
     await db.deletePaper(p.id);
     reload();
   };
@@ -37,15 +39,15 @@ export default function Library() {
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Your papers</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">{t('yourPapers')}</h1>
           <p className="text-sm text-slate-500">
             {interests.length
-              ? `Showing papers for ${interests.map((id) => examById(id)?.label).filter(Boolean).join(', ')}. Any other PDF can still be imported.`
-              : 'Saved to your account. Pick your exams in Account so this library can follow them.'}
+              ? `${t('papersFor')} ${interests.map((id) => examById(id)?.label).filter(Boolean).join(', ')}. ${t('papersAny')}`
+              : t('papersEmpty')}
           </p>
         </div>
         <Link to="/import" className="btn-primary">
-          <FileUp size={16} /> Import question papers
+          <FileUp size={16} /> {t('importPapers')}
         </Link>
       </div>
 
@@ -53,7 +55,7 @@ export default function Library() {
       {interests.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-1.5">
           <FilterChip active={examId === 'all'} onClick={() => setExamId('all')}>
-            All
+            {t('all')}
           </FilterChip>
           {interests.map((id) => (
             <FilterChip key={id} active={examId === id} onClick={() => setExamId(id)}>
@@ -90,6 +92,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
 }
 
 function PaperCard({ paper, attempts, onDelete }: { paper: Paper; attempts: Attempt[]; onDelete: () => void }) {
+  const { t } = usePrefs();
   const keyed = paper.questions.filter((q) => q.answer).length;
   const done = attempts.filter((a) => a.status === 'submitted' && a.summary);
   const best = done.reduce<Attempt | null>((b, a) => (!b || a.summary!.score > b.summary!.score ? a : b), null);
@@ -106,40 +109,40 @@ function PaperCard({ paper, attempts, onDelete }: { paper: Paper; attempts: Atte
         </span>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-        <span>{paper.questions.length} questions</span>
-        <span>{paper.sections.length} section{paper.sections.length === 1 ? '' : 's'}</span>
+        <span>{paper.questions.length} {t('questions')}</span>
+        <span>{paper.sections.length} {t('sections')}</span>
         <span className="inline-flex items-center gap-1">
           <Clock size={14} />
-          {paper.timing === 'sectional' ? 'Sectional' : `${paper.durationMin} min`}
+          {paper.timing === 'sectional' ? t('sectional') : `${paper.durationMin} ${t('minutes')}`}
         </span>
         <span className={`inline-flex items-center gap-1 ${keyed === paper.questions.length && keyed ? 'text-emerald-600' : 'text-amber-600'}`}>
-          <KeyRound size={14} /> {keyed}/{paper.questions.length} answers
+          <KeyRound size={14} /> {keyed}/{paper.questions.length} {t('answers')}
         </span>
       </div>
       {best && (
         <div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          <CheckCircle2 size={16} /> Best {best.summary!.score}/{best.summary!.maxScore} · {done.length} attempt{done.length === 1 ? '' : 's'}
+          <CheckCircle2 size={16} /> {t('bestScore')} {best.summary!.score}/{best.summary!.maxScore} · {done.length} {done.length === 1 ? t('attempt') : t('attempts')}
         </div>
       )}
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
         {live ? (
           <Link to={`/exam/${live.id}`} className="btn-primary">
-            <RotateCcw size={16} /> Resume test
+            <RotateCcw size={16} /> {t('resume')}
           </Link>
         ) : (
           <Link to={`/paper/${paper.id}/start`} className={`btn-primary ${paper.questions.length ? '' : 'pointer-events-none opacity-50'}`}>
-            <Play size={16} /> Start test
+            <Play size={16} /> {t('startTest')}
           </Link>
         )}
         <Link to={`/paper/${paper.id}`} className="btn-secondary">
-          <Pencil size={16} /> Edit
+          <Pencil size={16} /> {t('edit')}
         </Link>
         {last && (
           <Link to={`/result/${last.id}`} className="btn-ghost">
-            Last result
+            {t('lastResult')}
           </Link>
         )}
-        <button onClick={onDelete} className="btn-ghost ml-auto text-slate-400 hover:text-red-600" title="Delete paper">
+        <button onClick={onDelete} className="btn-ghost ml-auto text-slate-400 hover:text-red-600" title={t('deletePaper')}>
           <Trash2 size={16} />
         </button>
       </div>

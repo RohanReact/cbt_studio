@@ -4,11 +4,13 @@ import { LogOut } from 'lucide-react';
 import { ExamPicker } from '../components/ExamPicker';
 import { formatInr, planById } from '../../shared/plans';
 import { api, type PaymentRecord } from '../lib/api';
+import { usePrefs } from '../lib/prefs';
 import { useAuth } from '../lib/session';
 import { useAsync } from '../lib/useAsync';
 
 export default function Account() {
   const { user, billing, logout, updateExams } = useAuth();
+  const { t } = usePrefs();
   const navigate = useNavigate();
   const { data: payments } = useAsync(() => api.payments(), []);
   if (!user || !billing) return null;
@@ -23,44 +25,56 @@ export default function Account() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-semibold text-slate-900">Account</h1>
+      <h1 className="text-2xl font-semibold text-slate-900">{t('accountTitle')}</h1>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <section className="card p-5">
-          <h2 className="font-medium text-slate-900">Profile</h2>
-          <p className="mt-3 text-sm text-slate-800">{user.name}</p>
-          <p className="text-sm text-slate-500">{user.email}</p>
+          <div className="flex items-center gap-3">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-indigo-600 text-lg font-semibold text-white">
+              {user.name
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0]?.toUpperCase() ?? '')
+                .join('')}
+            </span>
+            <div>
+              <h2 className="font-medium text-slate-900">{t('profile')}</h2>
+              <p className="mt-1 text-sm text-slate-800">{user.name}</p>
+              <p className="text-sm text-slate-500">{user.email}</p>
+            </div>
+          </div>
           <button onClick={signOut} className="btn-secondary mt-5">
-            <LogOut size={16} /> Sign out
+            <LogOut size={16} /> {t('signOut')}
           </button>
         </section>
         <section className="card p-5">
-          <h2 className="font-medium text-slate-900">Plan</h2>
+          <h2 className="font-medium text-slate-900">{t('plan')}</h2>
           {plan && until ? (
             <p className="mt-3 text-sm text-slate-700">
-              {plan.name} is active until {until}. A new purchase extends from that date.
+              {plan.name} {t('planActive')} {until}. {t('planExtend')}
             </p>
           ) : (
             <p className="mt-3 text-sm text-slate-700">
-              Free plan · {billing.paperCount} of {billing.paperLimit ?? 1} paper saved.
-              {billing.status === 'expired' && until ? ` The last plan ended on ${until}.` : ''}
+              {t('freePlan')} · {billing.paperCount} of {billing.paperLimit ?? 1} {t('paperSaved')}
+              {billing.status === 'expired' && until ? ` ${until}.` : ''}
             </p>
           )}
           <Link to="/pricing" className="btn-primary mt-5">
-            {billing.status === 'active' ? 'Change or extend plan' : 'Upgrade'}
+            {billing.status === 'active' ? t('changePlan') : t('upgrade')}
           </Link>
         </section>
       </div>
 
       <section className="card mt-4 p-5">
-        <h2 className="font-medium text-slate-900">Exams</h2>
-        <p className="mt-1 text-sm text-slate-500">Your library can be filtered to these. You can still import a PDF for an exam you did not pick.</p>
+        <h2 className="font-medium text-slate-900">{t('exams')}</h2>
+        <p className="mt-1 text-sm text-slate-500">{t('examsHelp')}</p>
         <ExamEditor initial={user.exams} onSave={updateExams} />
       </section>
 
       <section className="card mt-4 p-5">
-        <h2 className="font-medium text-slate-900">Payments</h2>
+        <h2 className="font-medium text-slate-900">{t('payments')}</h2>
         {!payments?.length ? (
-          <p className="mt-3 text-sm text-slate-500">No payments yet.</p>
+          <p className="mt-3 text-sm text-slate-500">{t('noPayments')}</p>
         ) : (
           <ul className="mt-3 divide-y divide-slate-100">
             {payments.map((payment) => (
@@ -69,7 +83,7 @@ export default function Account() {
           </ul>
         )}
         {billing.provider === 'test' && (
-          <p className="mt-4 text-xs text-slate-500">This server is in test checkout. Real cards are charged only after Razorpay keys are added.</p>
+          <p className="mt-4 text-xs text-slate-500">{t('testCheckout')}</p>
         )}
       </section>
     </div>

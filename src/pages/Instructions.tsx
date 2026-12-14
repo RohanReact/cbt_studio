@@ -4,6 +4,7 @@ import { ArrowLeft, Play } from 'lucide-react';
 import { defaultSkippedSections, languageLabel, uid } from '../lib/build';
 import { db } from '../lib/db';
 import { timerGroups, typeLabel } from '../lib/presets';
+import { usePrefs } from '../lib/prefs';
 import { useAuth } from '../lib/session';
 import { useAsync } from '../lib/useAsync';
 import type { Attempt, LangCode, Paper } from '../lib/types';
@@ -42,6 +43,7 @@ export default function Instructions() {
   const navigate = useNavigate();
   const { data: paper, loading } = useAsync(() => db.paper(id!), [id]);
   const { user } = useAuth();
+  const { t } = usePrefs();
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [agreed, setAgreed] = useState(false);
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -59,8 +61,8 @@ export default function Instructions() {
     if (!localStorage.getItem(NAME_KEY) && user?.name) setName(user.name);
   }, [user?.name]);
 
-  if (loading) return <p className="p-8 text-slate-500">Loading…</p>;
-  if (!paper) return <p className="p-8">Paper not found.</p>;
+  if (loading) return <p className="p-8 text-slate-500">{t('loadingShort')}</p>;
+  if (!paper) return <p className="p-8">{t('paperMissing')}</p>;
 
   const groups = timerGroups(paper);
   const sectionName = (sid: string) => paper.sections.find((s) => s.id === sid)?.name ?? '';
@@ -93,21 +95,21 @@ export default function Instructions() {
       </header>
       <div className="mx-auto w-full max-w-4xl flex-1 px-5 py-6">
         <Link to={`/paper/${paper.id}`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
-          <ArrowLeft size={14} /> Back to editor
+          <ArrowLeft size={14} /> {t('backEditor')}
         </Link>
-        <h1 className="text-xl font-semibold text-slate-900">General Instructions</h1>
-        <p className="mt-1 text-sm text-slate-500">Please read the instructions carefully.</p>
+        <h1 className="text-xl font-semibold text-slate-900">{t('instrTitle')}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t('instrLead')}</p>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-slate-200 p-4">
-            <h2 className="mb-2 font-medium text-slate-900">Paper summary</h2>
+            <h2 className="mb-2 font-medium text-slate-900">{t('paperSummary')}</h2>
             <table className="w-full text-sm">
               <tbody>
                 {groups.map((g, gi) => (
                   <tr key={gi} className="border-t border-slate-100 first:border-0">
                     <td className="py-1.5 text-slate-700">
                       {g.sectionIds.map(sectionName).join(' + ')}
-                      <div className="text-xs text-slate-500">{paper.questions.filter((q) => g.sectionIds.includes(q.sectionId)).length} questions</div>
+                      <div className="text-xs text-slate-500">{paper.questions.filter((q) => g.sectionIds.includes(q.sectionId)).length} {t('questions')}</div>
                     </td>
                     <td className="py-1.5 text-right font-medium">{g.minutes} min</td>
                   </tr>
@@ -116,14 +118,14 @@ export default function Instructions() {
             </table>
           </div>
           <div className="rounded-lg border border-slate-200 p-4">
-            <h2 className="mb-2 font-medium text-slate-900">Marking scheme</h2>
+            <h2 className="mb-2 font-medium text-slate-900">{t('markingScheme')}</h2>
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-slate-500">
                 <tr>
-                  <th className="pb-1 font-medium">Type</th>
-                  <th className="pb-1 font-medium">Questions</th>
-                  <th className="pb-1 font-medium">Correct</th>
-                  <th className="pb-1 font-medium">Wrong</th>
+                  <th className="pb-1 font-medium">{t('colType')}</th>
+                  <th className="pb-1 font-medium">{t('questions')}</th>
+                  <th className="pb-1 font-medium">{t('colCorrect')}</th>
+                  <th className="pb-1 font-medium">{t('colWrong')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -137,45 +139,38 @@ export default function Instructions() {
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-slate-500">Unattempted questions get 0. MSQ needs every correct option and no wrong one.</p>
+            <p className="mt-2 text-xs text-slate-500">{t('unattempted')}</p>
           </div>
         </div>
 
         <ol className="mt-6 list-decimal space-y-2 pl-5 text-sm text-slate-700">
+          <li>{paper.timing === 'sectional' ? t('instrTimerSection') : t('instrTimerTotal')}</li>
+          {paper.timing === 'sectional' && <li>{t('instrNoReturn')}</li>}
           <li>
-            The countdown timer at the top right shows the time left. When it reaches zero the {paper.timing === 'sectional' ? 'section ends automatically and the next one starts' : 'test is submitted automatically'}.
-          </li>
-          {paper.timing === 'sectional' && <li>Sections are timed separately. You cannot go back to a section once its time is over.</li>}
-          <li>
-            The question palette on the right shows the status of each question:
+            {t('instrPalette')}
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <Legend cls="qbadge-notVisited" text="You have not visited the question yet." />
-              <Legend cls="qbadge-notAnswered" text="You have not answered the question." />
-              <Legend cls="qbadge-answered" text="You have answered the question." />
-              <Legend cls="qbadge-marked" text="Not answered, but marked for review." />
-              <Legend cls="qbadge-answeredMarked" text="Answered and marked for review — this will be evaluated." />
+              <Legend cls="qbadge-notVisited" text={t('legNotVisited')} />
+              <Legend cls="qbadge-notAnswered" text={t('legNotAnswered')} />
+              <Legend cls="qbadge-answered" text={t('legAnswered')} />
+              <Legend cls="qbadge-marked" text={t('legMarked')} />
+              <Legend cls="qbadge-answeredMarked" text={t('legAnsweredMarked')} />
             </div>
           </li>
-          <li>
-            Your choice is saved only when you click <b>Save &amp; Next</b> or <b>Mark for Review &amp; Next</b>. Moving to another question from the palette without saving
-            discards the selection, exactly as in the real exam.
-          </li>
-          <li>Numerical answer questions are answered with the on-screen keypad or your keyboard.</li>
-          <li>Progress is saved on this device; if the page is closed you can resume from the library.</li>
+          <li>{t('instrSave')}</li>
+          <li>{t('instrNat')}</li>
+          <li>{t('instrResume')}</li>
         </ol>
 
         <section className="mt-6 rounded-lg border border-slate-200 p-4">
-          <h2 className="font-medium text-slate-900">Sections to count</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            A skipped section is left out of the score. Its marks are not added and its wrong answers are not subtracted. You can also skip a section after the test starts.
-          </p>
+          <h2 className="font-medium text-slate-900">{t('sectionsToCount')}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t('skipHelp')}</p>
           <div className="mt-3 space-y-4">
             {choiceGroups.map((group) => {
               const options = paper.sections.filter((s) => s.choiceGroup === group);
               const picked = options.find((s) => !skipped.includes(s.id))?.id ?? options[0].id;
               return (
                 <fieldset key={group}>
-                  <legend className="text-sm font-medium text-slate-800">Attempt one of these</legend>
+                  <legend className="text-sm font-medium text-slate-800">{t('attemptOne')}</legend>
                   <div className="mt-2 space-y-1.5">
                     {options.map((s) => (
                       <label key={s.id} className="flex items-center gap-2 text-sm text-slate-700">
@@ -186,7 +181,7 @@ export default function Instructions() {
                           onChange={() => setSkipped((prev) => [...prev.filter((id) => !options.some((o) => o.id === id)), ...options.filter((o) => o.id !== s.id).map((o) => o.id)])}
                         />
                         {s.name}
-                        <span className="text-xs text-slate-400">{paper.questions.filter((q) => q.sectionId === s.id).length} questions</span>
+                        <span className="text-xs text-slate-400">{paper.questions.filter((q) => q.sectionId === s.id).length} {t('questions')}</span>
                       </label>
                     ))}
                   </div>
@@ -204,18 +199,18 @@ export default function Instructions() {
                       onChange={(e) => setSkipped((prev) => (e.target.checked ? prev.filter((id) => id !== s.id) : [...prev, s.id]))}
                     />
                     {s.name}
-                    <span className="text-xs text-slate-400">{paper.questions.filter((q) => q.sectionId === s.id).length} questions</span>
+                    <span className="text-xs text-slate-400">{paper.questions.filter((q) => q.sectionId === s.id).length} {t('questions')}</span>
                   </label>
                 ))}
             </div>
           </div>
-          {counted.length === 0 && <p className="mt-3 text-sm text-red-600">Keep at least one section. A test with every section skipped has nothing to score.</p>}
+          {counted.length === 0 && <p className="mt-3 text-sm text-red-600">{t('keepOne')}</p>}
         </section>
 
         {(paper.languages?.length ?? 0) > 1 && (
           <section className="mt-4 rounded-lg border border-slate-200 p-4">
-            <h2 className="font-medium text-slate-900">Question language</h2>
-            <p className="mt-1 text-sm text-slate-500">This paper prints the same questions in more than one language. You can switch during the test.</p>
+            <h2 className="font-medium text-slate-900">{t('qLang')}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t('qLangHelp')}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {(paper.languages ?? ['en']).map((code) => (
                 <button key={code} type="button" onClick={() => setLang(code)} className={`rounded-full px-3 py-1 text-sm ${lang === code ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
@@ -228,20 +223,21 @@ export default function Instructions() {
 
         {missing > 0 && (
           <p className="mt-5 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            {missing} question{missing > 1 ? 's have' : ' has'} no answer key yet. You can start without one. After you submit, upload the key on the result page and the score updates.
+            {missing} {missing > 1 ? t('missingKeys') : t('missingKey')}
           </p>
         )}
 
         <div className="mt-6 flex flex-wrap items-end gap-4 border-t border-slate-200 pt-5">
           <div>
-            <label className="label">Candidate name</label>
-            <input className="input w-64" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+            <label className="label">{t('candidateName')}</label>
+            <input className="input w-64" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('yourName')} />
           </div>
           <label className="flex max-w-md items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I have read and understood the instructions and am ready to begin.
+            <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            {t('agreeReady')}
           </label>
           <button className="btn ml-auto bg-ion-sky px-6 text-white hover:bg-ion-blue" disabled={!agreed || !paper.questions.length || counted.length === 0} onClick={start}>
-            <Play size={16} /> I am ready to begin
+            <Play size={16} /> {t('readyBegin')}
           </button>
         </div>
       </div>

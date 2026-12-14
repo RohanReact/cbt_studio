@@ -5,9 +5,11 @@ import { grade } from '../lib/grading';
 import { PRESETS } from '../lib/presets';
 import { useAsync } from '../lib/useAsync';
 import { db } from '../lib/db';
+import { usePrefs } from '../lib/prefs';
 import type { Attempt, Paper } from '../lib/types';
 
 export default function Dashboard() {
+  const { t } = usePrefs();
   const { data, loading } = useAsync(async () => {
     const [papers, attempts] = await Promise.all([db.papers(), db.allAttempts()]);
     return { papers, attempts };
@@ -71,7 +73,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{t('dashboard')}</h1>
         <p className="text-sm text-slate-500">Every paper you have added, and every test you have finished or left in progress.</p>
       </div>
 

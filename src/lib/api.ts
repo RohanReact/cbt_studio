@@ -37,6 +37,7 @@ export interface SessionUser {
   name: string;
   email: string;
   exams: string[];
+  role?: 'admin' | 'user';
 }
 
 export interface BillingState {
@@ -177,4 +178,41 @@ export const api = {
       body: JSON.stringify(body),
     }).then((res) => json<{ billing: BillingState }>(res)),
   payments: () => send('/api/billing/payments').then((res) => json<PaymentRecord[]>(res)),
+
+  joinWaitlist: (body: { name: string; phone: string; email: string; planId?: string }) =>
+    send('/api/waitlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((res) =>
+      json<{ ok: true }>(res),
+    ),
+  adminOverview: () => send('/api/admin/overview').then((res) => json<AdminOverview>(res)),
+  adminUpdateUser: (id: string, body: { name: string; planId: string; password?: string }) =>
+    send(`/api/admin/users/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((res) =>
+      json<{ users: ManagedUser[] }>(res),
+    ),
 };
+
+export interface WaitlistEntry {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  planId: string | null;
+  createdAt: number;
+}
+
+export interface ManagedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: 'admin' | 'user';
+  createdAt: number;
+  exams: string[];
+  papers: number;
+  planId: string;
+  status: string;
+  endsAt: number | null;
+}
+
+export interface AdminOverview {
+  users: ManagedUser[];
+  waitlist: WaitlistEntry[];
+}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MonitorCheck } from 'lucide-react';
+import { usePrefs } from '../lib/prefs';
 
 export function AuthFrame({
   title,
@@ -13,20 +14,19 @@ export function AuthFrame({
   children: ReactNode;
   footer: ReactNode;
 }) {
+  const { t } = usePrefs();
   return (
     <div className="mx-auto grid min-h-[70vh] max-w-5xl items-center gap-10 py-6 lg:grid-cols-2">
       <div className="hidden lg:block">
         <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl bg-indigo-600 text-white">
           <MonitorCheck size={22} />
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-950">Practice the paper the way the exam is actually sat.</h1>
-        <p className="mt-3 text-slate-600">
-          Import a PDF for CAT, GATE, JEE, NEET, CUET, CLAT, SSC, or any other exam. Your account keeps the paper, the answer key and every attempt.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-950">{t('authPitch')}</h1>
+        <p className="mt-3 text-slate-600">{t('authBody')}</p>
         <ul className="mt-6 space-y-2 text-sm text-slate-700">
-          <li>Pick your exams when you create the account. The library follows that list.</li>
-          <li>CBT papers get the hall timer. Any other PDF can still be sat as a timed test.</li>
-          <li>Only upload papers you have the right to use.</li>
+          <li>{t('auth1')}</li>
+          <li>{t('auth2')}</li>
+          <li>{t('auth3')}</li>
         </ul>
       </div>
       <div className="card mx-auto w-full max-w-md p-6 sm:p-8">

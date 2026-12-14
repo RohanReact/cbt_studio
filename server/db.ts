@@ -75,6 +75,19 @@ const userColumns = db.prepare('PRAGMA table_info(users)').all() as { name: stri
 if (!userColumns.some((column) => column.name === 'exams')) {
   db.exec("ALTER TABLE users ADD COLUMN exams TEXT NOT NULL DEFAULT '[]'");
 }
+if (!userColumns.some((column) => column.name === 'role')) {
+  db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS waitlist (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    plan_id TEXT,
+    created_at INTEGER NOT NULL
+  );
+`);
 
 export interface UserRow {
   id: string;
@@ -83,6 +96,7 @@ export interface UserRow {
   password_hash: string;
   created_at: number;
   exams: string;
+  role: string;
 }
 
 export interface BillingSnapshot {
@@ -144,7 +158,17 @@ function examsOf(raw: string | null | undefined) {
 }
 
 export function publicUser(user: UserRow) {
-  return { id: user.id, name: user.name, email: user.email, exams: examsOf(user.exams) };
+  return { id: user.id, name: user.name, email: user.email, exams: examsOf(user.exams), role: user.role === 'admin' ? 'admin' as const : 'user' as const };
+}
+
+export function promoteAdmins() {
+  const emails = (process.env.ADMIN_EMAIL || '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  for (const email of emails) {
+    db.prepare(`UPDATE users SET role = 'admin' WHERE lower(email) = ?`).run(email);
+  }
 }
 
 export function createUser(input: { id: string; name: string; email: string; passwordHash: string; exams: string[] }) {
@@ -387,4 +411,102 @@ export function listPayments(userId: string) {
 
 export function sweepSessions() {
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
+}
+
+export function saveWaitlist(input: { id: string; name: string; phone: string; email: string; planId: string | null }) {
+  db.prepare(
+    `INSERT INTO waitlist (id, name, phone, email, plan_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(email) DO UPDATE SET
+       name = excluded.name,
+       phone = excluded.phone,
+       plan_id = excluded.plan_id,
+       created_at = excluded.created_at`,
+  ).run(input.id, input.name, input.phone, input.email, input.planId, Date.now());
+}
+
+export function listWaitlist() {
+  const rows = db.prepare('SELECT id, name, phone, email, plan_id, created_at FROM waitlist ORDER BY created_at DESC').all() as {
+    id: string;
+    name: string;
+    phone: string;
+    email: string;
+    plan_id: string | null;
+    created_at: number;
+  }[];
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    email: row.email,
+    planId: row.plan_id,
+    createdAt: row.created_at,
+  }));
+}
+
+export function listManagedUsers() {
+  const rows = db.prepare(
+    `SELECT u.id, u.name, u.email, u.role, u.created_at, u.exams,
+            s.plan_id, s.status, s.ends_at,
+            (SELECT COUNT(*) FROM papers p WHERE p.user_id = u.id) AS papers
+     FROM users u
+     LEFT JOIN subscriptions s ON s.user_id = u.id
+     ORDER BY u.created_at DESC`,
+  ).all() as {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    created_at: number;
+    exams: string;
+    plan_id: string | null;
+    status: string | null;
+    ends_at: number | null;
+    papers: number;
+  }[];
+  const now = Date.now();
+  return rows.map((row) => {
+    const active = row.status === 'active' && (row.ends_at ?? 0) > now;
+    return {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role === 'admin' ? 'admin' : 'user',
+      createdAt: row.created_at,
+      exams: examsOf(row.exams),
+      papers: row.papers,
+      planId: active && row.plan_id ? row.plan_id : 'free',
+      status: active ? 'active' : row.status ? 'expired' : 'free',
+      endsAt: row.ends_at,
+    };
+  });
+}
+
+export function updateManagedUser(userId: string, patch: { name: string; passwordHash?: string }) {
+  if (patch.passwordHash) {
+    db.prepare('UPDATE users SET name = ?, password_hash = ? WHERE id = ?').run(patch.name, patch.passwordHash, userId);
+    return;
+  }
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(patch.name, userId);
+}
+
+export function setUserPlan(userId: string, planId: 'free' | PlanId) {
+  const now = Date.now();
+  if (planId === 'free') {
+    db.prepare(`UPDATE subscriptions SET status = 'expired', ends_at = ?, updated_at = ? WHERE user_id = ?`).run(now, now, userId);
+    return;
+  }
+  const plan = planById(planId);
+  if (!plan) return;
+  const ends = now + plan.days * DAY;
+  db.prepare(
+    `INSERT INTO subscriptions (user_id, plan_id, status, starts_at, ends_at, updated_at)
+     VALUES (?, ?, 'active', ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       plan_id = excluded.plan_id,
+       status = 'active',
+       starts_at = excluded.starts_at,
+       ends_at = excluded.ends_at,
+       updated_at = excluded.updated_at`,
+  ).run(userId, plan.id, now, ends, now);
 }

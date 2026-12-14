@@ -12,6 +12,7 @@ import { useAsync } from '../lib/useAsync';
 import type { Paper, ResponseValue } from '../lib/types';
 import { ContextBody, QuestionBody } from '../components/QuestionView';
 import { optionLabel } from '../components/AnswerInput';
+import { usePrefs } from '../lib/prefs';
 
 const OUTCOME: Record<Outcome, { label: string; cls: string; bar: string }> = {
   correct: { label: 'Correct', cls: 'bg-emerald-50 text-emerald-700', bar: 'bg-emerald-500' },
@@ -23,6 +24,7 @@ const OUTCOME: Record<Outcome, { label: string; cls: string; bar: string }> = {
 };
 
 export default function Result() {
+  const { t } = usePrefs();
   const { attemptId } = useParams();
   const { data, loading } = useAsync(async () => {
     const attempt = await db.attempt(attemptId!);
@@ -65,15 +67,15 @@ export default function Result() {
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">{paper.name}</h1>
           <p className="text-sm text-slate-500">
-            {attempt.candidateName} · {new Date(attempt.startedAt).toLocaleString()} · time taken {formatDuration(attempt.timeUsedMs)}
+            {attempt.candidateName} · {new Date(attempt.startedAt).toLocaleString()} · {t('timeTaken')} {formatDuration(attempt.timeUsedMs)}
           </p>
         </div>
         <div className="flex gap-2">
           <Link to={`/paper/${paper.id}`} className="btn-secondary">
-            <KeyRound size={16} /> Edit answer key
+            <KeyRound size={16} /> {t('editKey')}
           </Link>
           <Link to={`/paper/${paper.id}/start`} className="btn-primary">
-            <RotateCcw size={16} /> Retake
+            <RotateCcw size={16} /> {t('retake')}
           </Link>
         </div>
       </div>
@@ -82,8 +84,7 @@ export default function Result() {
         <div className="space-y-3">
           {total.unevaluated > 0 && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              No answer key was available for {total.unevaluated} attempted question{total.unevaluated > 1 ? 's' : ''}, so {total.unevaluated > 1 ? 'they are' : 'it is'} not scored yet.
-              Upload the key here. The score on this page updates as soon as the answers match.
+              {t('noKeyYet')}
             </div>
           )}
           <LateKey paper={paper} onPaper={setPaperOverride} />
@@ -94,7 +95,7 @@ export default function Result() {
         <div className="card flex items-center gap-6 p-6">
           <ScoreRing pct={Math.max(0, pct)} />
           <div>
-            <div className="text-sm text-slate-500">Score</div>
+            <div className="text-sm text-slate-500">{t('score')}</div>
             <div className="text-4xl font-bold text-slate-900">
               {total.score}
               <span className="text-xl font-medium text-slate-400"> / {total.maxScore}</span>
@@ -217,6 +218,7 @@ export default function Result() {
 }
 
 function LateKey({ paper, onPaper }: { paper: Paper; onPaper: (paper: Paper) => void }) {
+  const { t } = usePrefs();
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -252,16 +254,16 @@ function LateKey({ paper, onPaper }: { paper: Paper; onPaper: (paper: Paper) => 
   return (
     <div className="card p-4">
       <h2 className="mb-1 flex items-center gap-2 font-semibold text-slate-900">
-        <KeyRound size={16} /> Add the answer key now
+        <KeyRound size={16} /> {t('addKeyNow')}
       </h2>
-      <p className="mb-2 text-xs text-slate-500">Paste the key, or upload the official key PDF. This does not change the answers you already submitted.</p>
+      <p className="mb-2 text-xs text-slate-500">{t('addKeyHelp')}</p>
       <textarea className="input min-h-24 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder={'1. 2\n2. 4\n3. 1'} />
       <div className="mt-2 flex flex-wrap gap-2">
         <button className="btn-primary" disabled={!text.trim()} onClick={() => void apply()}>
-          <Wand2 size={15} /> Apply key
+          <Wand2 size={15} /> {t('applyKey')}
         </button>
         <button className="btn-secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <FileUp size={15} />} Upload key PDF
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <FileUp size={15} />} {t('uploadKey')}
         </button>
         <input ref={fileRef} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => e.target.files?.[0] && void loadPdf(e.target.files[0])} />
       </div>

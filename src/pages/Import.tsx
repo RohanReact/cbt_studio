@@ -5,6 +5,7 @@ import { UsageBanner } from '../components/UsageBanner';
 import { ApiError } from '../lib/api';
 import { SAMPLE_FILES, type ExamId } from '../../shared/exams';
 import { guessRoles, runImport, type ImportJob, type JobProgress } from '../lib/importer';
+import { usePrefs } from '../lib/prefs';
 import { useAuth } from '../lib/session';
 import { PRESET_LIST } from '../lib/presets';
 import type { Paper } from '../lib/types';
@@ -21,6 +22,7 @@ export default function Import() {
   const input = useRef<HTMLInputElement>(null);
   const [params] = useSearchParams();
   const { refresh } = useAuth();
+  const { t } = usePrefs();
 
   const addFiles = (files: File[]) => {
     const pdfs = files.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
@@ -77,10 +79,8 @@ export default function Import() {
   return (
     <div className="mx-auto max-w-5xl">
       <UsageBanner />
-      <h1 className="text-2xl font-semibold text-slate-900">Import question papers</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        Add as many PDFs as you like, including papers that are not computer-based. Answer keys can be a separate PDF. CBT exams pick up a timer automatically. For any other paper, choose Custom in the editor and set the minutes. Finished papers are saved to your account.
-      </p>
+      <h1 className="text-2xl font-semibold text-slate-900">{t('importPapers')}</h1>
+      <p className="mt-1 text-sm text-slate-500">{t('importLead')}</p>
 
       <div
         onDragOver={(e) => {
@@ -99,8 +99,8 @@ export default function Import() {
         }`}
       >
         <UploadCloud className="text-indigo-500" size={36} />
-        <p className="mt-2 font-medium text-slate-800">Drop PDFs here or click to browse</p>
-        <p className="text-sm text-slate-500">Question papers and answer keys — CAT, GATE, MHT-CET, JEE or any other exam</p>
+        <p className="mt-2 font-medium text-slate-800">{t('dropPdfs')}</p>
+        <p className="text-sm text-slate-500">{t('dropHint')}</p>
         <input
           ref={input}
           type="file"
@@ -132,12 +132,12 @@ export default function Import() {
                     disabled={running}
                     onChange={(e) => update(job.id, { role: e.target.value as ImportJob['role'] })}
                   >
-                    <option value="paper">Question paper</option>
-                    <option value="key">Answer key</option>
+                    <option value="paper">{t('rolePaper')}</option>
+                    <option value="key">{t('roleKey')}</option>
                   </select>
                   {job.role === 'key' ? (
                     <select className="input max-w-56" value={job.keyFor ?? ''} disabled={running} onChange={(e) => update(job.id, { keyFor: e.target.value || undefined })}>
-                      <option value="">Key for which paper?</option>
+                      <option value="">{t('keyForWhich')}</option>
                       {papers.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.file.name}
@@ -146,10 +146,10 @@ export default function Import() {
                     </select>
                   ) : (
                     <select className="input" value={job.preset} disabled={running} onChange={(e) => update(job.id, { preset: e.target.value as ImportJob['preset'] })}>
-                      <option value="auto">Exam: auto-detect</option>
+                      <option value="auto">{t('examAuto')}</option>
                       {PRESET_LIST.map((p) => (
                         <option key={p.id} value={p.id}>
-                          Exam: {p.label}
+                          {t('examPrefix')} {p.label}
                         </option>
                       ))}
                     </select>
@@ -158,14 +158,14 @@ export default function Import() {
                     className="input"
                     value={job.ocr}
                     disabled={running}
-                    title="OCR reads scanned (image-only) pages"
+                    title={t('ocrHint')}
                     onChange={(e) => update(job.id, { ocr: e.target.value as ImportJob['ocr'] })}
                   >
-                    <option value="auto">OCR: auto</option>
-                    <option value="always">OCR: always</option>
-                    <option value="off">OCR: off</option>
+                    <option value="auto">{t('ocrAuto')}</option>
+                    <option value="always">{t('ocrAlways')}</option>
+                    <option value="off">{t('ocrOff')}</option>
                   </select>
-                  <button className="btn-ghost px-2" disabled={running} onClick={() => setJobs((js) => js.filter((j) => j.id !== job.id))} title="Remove">
+                  <button className="btn-ghost px-2" disabled={running} onClick={() => setJobs((js) => js.filter((j) => j.id !== job.id))} title={t('remove')}>
                     <X size={16} />
                   </button>
                 </div>
@@ -186,16 +186,16 @@ export default function Import() {
         <div className="mt-5 flex items-center gap-3">
           <button className="btn-primary" disabled={running || pending === 0} onClick={start}>
             {running ? <Loader2 className="animate-spin" size={16} /> : <UploadCloud size={16} />}
-            {running ? 'Processing…' : `Process ${pending} paper${pending === 1 ? '' : 's'}`}
+            {running ? t('processing') : `${t('processPapers')} ${pending} ${pending === 1 ? t('papersUnit') : t('papersUnits')}`}
           </button>
           {!running && (
             <button className="btn-ghost" onClick={() => (setJobs([]), setOutcomes({}))}>
-              <Trash2 size={16} /> Clear list
+              <Trash2 size={16} /> {t('clearList')}
             </button>
           )}
           {Object.values(outcomes).some((o) => o.state === 'done') && !running && (
             <Link to="/" className="btn-secondary ml-auto">
-              Go to library
+              {t('goLibrary')}
             </Link>
           )}
         </div>
@@ -207,6 +207,7 @@ export default function Import() {
 }
 
 function OutcomeRow({ o }: { o: Outcome }) {
+  const { t } = usePrefs();
   if (o.state === 'running')
     return (
       <div className="mt-3">
@@ -236,20 +237,20 @@ function OutcomeRow({ o }: { o: Outcome }) {
     <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="flex items-center gap-1 font-medium text-emerald-700">
-          <CheckCircle2 size={16} /> {p.questions.length} questions
+          <CheckCircle2 size={16} /> {p.questions.length} {t('questions')}
         </span>
         <span className="text-slate-600">{p.sections.map((s) => s.name).join(' · ')}</span>
         <span className="text-slate-600">{types.map(([t, n]) => `${n} ${t}`).join(', ')}</span>
         <span className={keyed === p.questions.length && keyed ? 'text-emerald-700' : 'text-amber-700'}>
-          {keyed}/{p.questions.length} answers found
+          {keyed}/{p.questions.length} {t('answersFound')}
         </span>
         <div className="ml-auto flex gap-2">
           <Link to={`/paper/${p.id}`} className="btn-secondary py-1">
-            <Pencil size={14} /> Review
+            <Pencil size={14} /> {t('review')}
           </Link>
           {p.questions.length > 0 && (
             <Link to={`/paper/${p.id}/start`} className="btn-primary py-1">
-              <Play size={14} /> Start
+              <Play size={14} /> {t('startShort')}
             </Link>
           )}
         </div>
@@ -266,19 +267,20 @@ function OutcomeRow({ o }: { o: Outcome }) {
 }
 
 function Tips() {
+  const { t } = usePrefs();
   return (
     <div className="mt-10 grid gap-4 text-sm text-slate-600 md:grid-cols-3">
       <div className="card p-4">
-        <h3 className="font-medium text-slate-900">Best results</h3>
-        <p className="mt-1">Official papers with selectable text (GATE, CAT memory-based PDFs, coaching papers) are read most accurately. Questions keep their original look, including diagrams and equations.</p>
+        <h3 className="font-medium text-slate-900">{t('bestResults')}</h3>
+        <p className="mt-1">{t('bestResultsBody')}</p>
       </div>
       <div className="card p-4">
-        <h3 className="font-medium text-slate-900">Scanned papers</h3>
-        <p className="mt-1">Image-only pages are read with OCR in your browser, then the paper is saved to your account. Review detected questions before attempting.</p>
+        <h3 className="font-medium text-slate-900">{t('scannedPapers')}</h3>
+        <p className="mt-1">{t('scannedBody')}</p>
       </div>
       <div className="card p-4">
-        <h3 className="font-medium text-slate-900">Nothing detected?</h3>
-        <p className="mt-1">Open the paper in the editor, set the number of questions and use “Full PDF” view. You get the full CBT experience with the PDF shown beside the answer panel.</p>
+        <h3 className="font-medium text-slate-900">{t('nothingDetected')}</h3>
+        <p className="mt-1">{t('nothingBody')}</p>
       </div>
     </div>
   );

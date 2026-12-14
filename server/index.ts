@@ -19,16 +19,22 @@ import {
   getPaper,
   listAttempts,
   listPapers,
+  listManagedUsers,
   listPayments,
+  listWaitlist,
   markPaid,
   paymentByOrder,
+  promoteAdmins,
   publicUser,
   readFileForUser,
   saveAttempt,
   saveFile,
   savePaper,
+  saveWaitlist,
+  setUserPlan,
   sweepSessions,
   updateExams,
+  updateManagedUser,
   userByEmail,
   userById,
   userForSession,
@@ -38,6 +44,7 @@ import { loadEnv, razorpayConfigured } from './env.ts';
 
 loadEnv();
 sweepSessions();
+promoteAdmins();
 
 const PORT = Number(process.env.PORT || 8787);
 // Railway and other hosts need 0.0.0.0. Local `npm run server` can stay on loopback.
@@ -61,6 +68,7 @@ interface AuthedUser {
   name: string;
   email: string;
   exams: string[];
+  role: 'admin' | 'user';
 }
 
 type Ctx = { req: IncomingMessage; res: ServerResponse; url: URL; user: AuthedUser | null; params: Record<string, string> };
@@ -157,6 +165,18 @@ async function readJson(req: IncomingMessage) {
 function requireUser(ctx: Ctx): AuthedUser {
   if (!ctx.user) throw new HttpError(401, 'Sign in to continue.', 'auth');
   return ctx.user;
+}
+
+function requireAdmin(ctx: Ctx): AuthedUser {
+  const user = requireUser(ctx);
+  if (user.role !== 'admin') throw new HttpError(403, 'This page is for the account manager.');
+  return user;
+}
+
+function cleanPhone(raw: string) {
+  const digits = raw.replace(/\D/g, '');
+  const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  return /^[6-9]\d{9}$/.test(local) ? local : '';
 }
 
 function sessionPayload(user: AuthedUser, token?: string) {
@@ -487,6 +507,58 @@ const routes: { method: string; pattern: RegExp; auth?: boolean; handler: (ctx: 
       const result = markPaid(user.id, orderId, `test_${payment.id}`);
       if (!result.ok) throw new HttpError(400, 'This checkout has expired. Start it again.');
       send(ctx.res, 200, { billing: result.billing });
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/waitlist$/,
+    handler: async (ctx) => {
+      const ip = ctx.req.socket.remoteAddress ?? 'local';
+      if (!rateLimit(ip)) throw new HttpError(429, 'Too many attempts. Wait a few minutes and try again.');
+      const body = await readJson(ctx.req);
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const phone = cleanPhone(typeof body.phone === 'string' ? body.phone : '');
+      const plan = planById(typeof body.planId === 'string' ? body.planId : '');
+      if (name.length < 2 || name.length > 80) throw new HttpError(400, 'Enter your name.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email.');
+      if (!phone) throw new HttpError(400, 'Enter a 10-digit mobile number.');
+      saveWaitlist({ id: crypto.randomUUID(), name, phone, email, planId: plan?.id ?? null });
+      send(ctx.res, 201, { ok: true });
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/admin\/overview$/,
+    auth: true,
+    handler: async (ctx) => {
+      requireAdmin(ctx);
+      send(ctx.res, 200, { users: listManagedUsers(), waitlist: listWaitlist() });
+    },
+  },
+  {
+    method: 'PATCH',
+    pattern: /^\/api\/admin\/users\/([^/]+)$/,
+    auth: true,
+    handler: async (ctx) => {
+      requireAdmin(ctx);
+      assertId(ctx.params.id);
+      const target = userById(ctx.params.id);
+      if (!target) throw new HttpError(404, 'This account was not found.');
+      const body = await readJson(ctx.req);
+      const name = typeof body.name === 'string' ? body.name.trim() : target.name;
+      if (name.length < 2 || name.length > 80) throw new HttpError(400, 'Enter a name.');
+      const planRaw = typeof body.planId === 'string' ? body.planId : 'free';
+      const planId = planRaw === 'free' ? 'free' : planById(planRaw)?.id;
+      if (!planId) throw new HttpError(400, 'Choose a plan.');
+      let passwordHash: string | undefined;
+      if (typeof body.password === 'string' && body.password.length > 0) {
+        if (body.password.length < 8 || body.password.length > 200) throw new HttpError(400, 'Use a password of at least 8 characters.');
+        passwordHash = await hashPassword(body.password);
+      }
+      updateManagedUser(target.id, { name, passwordHash });
+      setUserPlan(target.id, planId);
+      send(ctx.res, 200, { users: listManagedUsers() });
     },
   },
 ];

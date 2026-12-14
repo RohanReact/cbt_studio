@@ -10,6 +10,7 @@ import { sectionCounts, skippedSet, useExam } from '../store/exam';
 import { AnswerInput } from '../components/AnswerInput';
 import { ContextBody, PdfPage, QuestionBody } from '../components/QuestionView';
 import { pageImageUrl } from '../lib/pdf/render';
+import { usePrefs } from '../lib/prefs';
 
 type Modal = null | 'submit' | 'section' | { kind: 'timeup'; last: boolean };
 
@@ -36,6 +37,7 @@ export default function Exam() {
 }
 
 function ExamScreen() {
+  const { t } = usePrefs();
   const navigate = useNavigate();
   const s = useExam();
   const paper = s.paper!;
@@ -216,10 +218,10 @@ function ExamScreen() {
 
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5">
             <button className="btn border border-slate-300 bg-white hover:bg-slate-100" onClick={s.markAndNext}>
-              Mark for Review &amp; Next
+              {t('markNext')}
             </button>
             <button className="btn border border-slate-300 bg-white hover:bg-slate-100" onClick={s.clearResponse}>
-              Clear Response
+              {t('clearResponse')}
             </button>
             <button
               className="btn border border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
@@ -236,7 +238,7 @@ function ExamScreen() {
               Skip section
             </button>
             <button className="btn ml-auto bg-ion-sky px-6 text-white hover:bg-ion-blue" onClick={s.saveAndNext}>
-              Save &amp; Next
+              {t('saveNext')}
             </button>
           </div>
         </div>
@@ -249,16 +251,16 @@ function ExamScreen() {
             <span className="font-medium">{attempt.candidateName}</span>
           </div>
           <div className="grid grid-cols-2 gap-x-2 gap-y-2 border-b border-slate-200 px-4 py-3 text-xs">
-            <LegendItem cls="qbadge-answered" n={counts.answered} label="Answered" />
-            <LegendItem cls="qbadge-notAnswered" n={counts.notAnswered} label="Not Answered" />
-            <LegendItem cls="qbadge-notVisited" n={counts.notVisited} label="Not Visited" />
-            <LegendItem cls="qbadge-marked" n={counts.marked} label="Marked for Review" />
+            <LegendItem cls="qbadge-answered" n={counts.answered} label={t('answered')} />
+            <LegendItem cls="qbadge-notAnswered" n={counts.notAnswered} label={t('notAnswered')} />
+            <LegendItem cls="qbadge-notVisited" n={counts.notVisited} label={t('notVisited')} />
+            <LegendItem cls="qbadge-marked" n={counts.marked} label={t('markedReview')} />
             <div className="col-span-2">
-              <LegendItem cls="qbadge-answeredMarked" n={counts.answeredMarked} label="Answered & Marked for Review (will be evaluated)" />
+              <LegendItem cls="qbadge-answeredMarked" n={counts.answeredMarked} label={t('answeredMarkedLong')} />
             </div>
           </div>
           <div className="bg-ion-sky px-4 py-1.5 text-sm font-semibold text-white">{activeSection.name}</div>
-          <div className="px-4 pt-2 text-xs text-slate-500">Choose a question</div>
+          <div className="px-4 pt-2 text-xs text-slate-500">{t('chooseQuestion')}</div>
           <div className="min-h-0 flex-1 overflow-auto px-3 py-2">
             <div className="grid grid-cols-5 gap-2">
               {paper.questions
@@ -277,16 +279,16 @@ function ExamScreen() {
           <div className="border-t border-slate-200 p-3">
             {isLastGroup ? (
               <button className="btn w-full bg-ion-answered text-white hover:brightness-95" onClick={() => setModal('submit')}>
-                Submit
+                {t('submit')}
               </button>
             ) : (
               <button
                 className="btn w-full bg-ion-answered text-white hover:brightness-95"
                 disabled={!paper.allowEarlySectionSubmit}
-                title={paper.allowEarlySectionSubmit ? '' : 'You can move on when the section timer ends'}
+                title={paper.allowEarlySectionSubmit ? '' : t('moveWhenTimer')}
                 onClick={() => setModal('section')}
               >
-                Submit section &amp; continue
+                {t('submitSection')}
               </button>
             )}
           </div>
@@ -295,10 +297,10 @@ function ExamScreen() {
 
       {modal === 'submit' && (
         <ConfirmModal
-          title="Submit the test?"
+          title={t('submitAsk')}
           paper={paper}
           sectionIds={paper.sections.map((x) => x.id)}
-          confirm="Yes, submit"
+          confirm={t('yesSubmit')}
           onCancel={() => setModal(null)}
           onConfirm={finish}
         />
@@ -306,10 +308,10 @@ function ExamScreen() {
       {modal === 'section' && (
         <ConfirmModal
           title={`Submit ${sections.map((x) => x.name).join(' + ')}?`}
-          note="You will not be able to return to this section."
+          note={t('cannotReturn')}
           paper={paper}
           sectionIds={group.sectionIds}
-          confirm="Yes, go to next section"
+          confirm={t('yesNext')}
           onCancel={() => setModal(null)}
           onConfirm={() => {
             setModal(null);
@@ -321,10 +323,10 @@ function ExamScreen() {
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-xl">
             <AlertTriangle className="mx-auto text-amber-500" size={32} />
-            <h2 className="mt-2 text-lg font-semibold">Section time is over</h2>
-            <p className="mt-1 text-sm text-slate-600">Your saved answers in the previous section are locked in. The next section's timer has started.</p>
+            <h2 className="mt-2 text-lg font-semibold">{t('sectionOver')}</h2>
+            <p className="mt-1 text-sm text-slate-600">{t('sectionOverBody')}</p>
             <button className="btn mt-5 bg-ion-sky px-6 text-white" onClick={() => setModal(null)}>
-              Continue
+              {t('continue')}
             </button>
           </div>
         </div>
@@ -419,6 +421,7 @@ function ConfirmModal({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = usePrefs();
   const attempt = useExam((st) => st.attempt!);
   const groups = useExam((st) => st.groups);
   const reachable = new Set(groups.slice(attempt.groupIndex).flatMap((g) => g.sectionIds));
@@ -430,7 +433,7 @@ function ConfirmModal({
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500">
               <tr>
-                {['Section', 'Questions', 'Answered', 'Not answered', 'Marked', 'Answered & marked', 'Not visited'].map((h) => (
+                {[t('colSection'), t('questions'), t('answered'), t('notAnswered'), t('markedReview'), t('answeredMarkedLong'), t('notVisited')].map((h) => (
                   <th key={h} className="px-2 py-2 font-medium">
                     {h}
                   </th>
@@ -446,8 +449,8 @@ function ConfirmModal({
                     <tr key={sec.id} className="border-t border-slate-100">
                       <td className="px-2 py-2 font-medium">
                         {sec.name}
-                        {(attempt.skippedSectionIds ?? []).includes(sec.id) && <span className="ml-1 text-xs text-slate-400">(skipped, not counted)</span>}
-                        {!reachable.has(sec.id) && !(attempt.skippedSectionIds ?? []).includes(sec.id) && <span className="ml-1 text-xs text-slate-400">(closed)</span>}
+                        {(attempt.skippedSectionIds ?? []).includes(sec.id) && <span className="ml-1 text-xs text-slate-400">{t('skippedNote')}</span>}
+                        {!reachable.has(sec.id) && !(attempt.skippedSectionIds ?? []).includes(sec.id) && <span className="ml-1 text-xs text-slate-400">{t('closedNote')}</span>}
                       </td>
                       <td className="px-2">{c.total}</td>
                       <td className="px-2 text-emerald-700">{c.answered}</td>
@@ -464,7 +467,7 @@ function ConfirmModal({
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
           <button className="btn-secondary" onClick={onCancel}>
-            No, go back
+            {t('noBack')}
           </button>
           <button className="btn bg-ion-answered px-5 text-white" onClick={onConfirm}>
             {confirm}
