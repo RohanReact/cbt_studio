@@ -28,8 +28,8 @@ export const PLANS = [
     pricePaise: 59900,
     days: 90,
     period: '3 months',
-    tagline: 'Best for exam season',
-    detail: 'Three months of practice for about the price of two monthly plans.',
+    tagline: 'A full season',
+    detail: 'Unlimited papers for three months.',
     best: true,
   },
 ] as const;

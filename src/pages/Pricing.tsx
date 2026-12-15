@@ -12,7 +12,7 @@ export default function Pricing() {
           [
             ['chipFree', 'chipFreePrice', 'chipFreeBody'],
             ['chipWeek', 'chipWeekPrice', 'chipWeekBody'],
-            ['chipQuarter', 'bestValue', 'chipQuarterBody'],
+            ['chipQuarter', 'chipQuarterPrice', 'chipQuarterBody'],
           ] as const
         ).map(([title, price, copy]) => (
           <div key={title} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
